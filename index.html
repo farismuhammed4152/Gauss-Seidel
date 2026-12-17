@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Solve systems of linear equations using the Gauss-Seidel method." />
+    <title>Gauss-Seidel Solver</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --navy: #102a43;
+        --blue: #2563eb;
+        --pale: #eff6ff;
+        --line: #dbe7f5;
+        --muted: #64748b;
+        --green: #15803d;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: var(--navy);
+        background: linear-gradient(135deg, #f8fbff 0%, #edf5ff 100%);
+      }
+
+      header {
+        padding: 24px clamp(20px, 5vw, 72px);
+        border-bottom: 1px solid rgba(16, 42, 67, 0.08);
+        background: rgba(255, 255, 255, 0.82);
+        backdrop-filter: blur(12px);
+      }
+
+      header strong {
+        font-size: 20px;
+        letter-spacing: -0.02em;
+      }
+
+      main {
+        width: min(1080px, calc(100% - 40px));
+        margin: 48px auto;
+      }
+
+      .hero {
+        margin-bottom: 28px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(32px, 5vw, 52px);
+        letter-spacing: -0.04em;
+      }
+
+      .hero p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 17px;
+      }
+
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: white;
+        box-shadow: 0 16px 45px rgba(37, 99, 235, 0.08);
+        padding: clamp(20px, 4vw, 32px);
+      }
+
+      .controls {
+        display: flex;
+        align-items: end;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 22px;
+      }
+
+      label {
+        display: grid;
+        gap: 7px;
+        color: #334155;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      input {
+        width: 100%;
+        border: 1px solid #bfd0e4;
+        border-radius: 9px;
+        background: white;
+        color: var(--navy);
+        padding: 11px 12px;
+        font: inherit;
+        outline: none;
+      }
+
+      input:focus {
+        border-color: var(--blue);
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+      }
+
+      .size-control input { width: 90px; }
+
+      button {
+        border: 0;
+        border-radius: 9px;
+        background: var(--blue);
+        color: white;
+        padding: 12px 17px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: 0.15s ease;
+      }
+
+      button:hover { background: #1d4ed8; transform: translateY(-1px); }
+      button.secondary { background: #e8f0fb; color: #1e4a7a; }
+      button.secondary:hover { background: #dbe8f7; }
+
+      #matrix {
+        display: grid;
+        gap: 8px;
+        margin: 18px 0 22px;
+        overflow-x: auto;
+        padding-bottom: 4px;
+      }
+
+      .matrix-row { display: grid; gap: 8px; align-items: center; }
+      .matrix-row input { min-width: 72px; }
+      .equals { color: var(--muted); text-align: center; }
+
+      .actions {
+        display: flex;
+        gap: 10px;
+      }
+
+      #status {
+        min-height: 24px;
+        margin: 18px 0 0;
+        color: var(--muted);
+        font-weight: 700;
+      }
+
+      #status.error { color: #b91c1c; }
+      #status.success { color: var(--green); }
+
+      #result {
+        display: none;
+        margin-top: 20px;
+        padding: 18px;
+        border-radius: 12px;
+        background: var(--pale);
+        border: 1px solid #bfdbfe;
+      }
+
+      #result table {
+        border-collapse: collapse;
+        width: 100%;
+        margin-top: 10px;
+      }
+
+      #result th, #result td {
+        border-bottom: 1px solid #dbe8f7;
+        padding: 9px;
+        text-align: left;
+      }
+
+      #result th { color: #475569; }
+
+      @media (max-width: 620px) {
+        main { margin-top: 32px; }
+        .controls { align-items: stretch; }
+        .actions { width: 100%; }
+        .actions button { flex: 1; }
+        .matrix-row input { min-width: 64px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header><strong>Numerical Methods</strong></header>
+    <main>
+      <section class="hero">
+        <h1>Gauss-Seidel Solver</h1>
+        <p>Enter a square system of linear equations and find its solution iteratively.</p>
+      </section>
+
+      <section class="card">
+        <div class="controls">
+          <label class="size-control">
+            Variables
+            <input id="size" type="number" min="2" max="8" value="3" />
+          </label>
+          <button class="secondary" id="resize" type="button">Create matrix</button>
+          <label>
+            Tolerance
+            <input id="tolerance" type="number" min="0.0000001" step="0.0001" value="0.0001" />
+          </label>
+          <label>
+            Max iterations
+            <input id="maxIterations" type="number" min="1" max="10000" value="100" />
+          </label>
+        </div>
+
+        <div id="matrix" aria-label="Coefficient matrix"></div>
+
+        <div class="actions">
+          <button id="solve" type="button">Solve system</button>
+          <button class="secondary" id="sample" type="button">Load example</button>
+        </div>
+        <p id="status" role="status"></p>
+        <div id="result"></div>
+      </section>
+    </main>
+
+    <script>
+      const matrixElement = document.getElementById("matrix");
+      const sizeElement = document.getElementById("size");
+      const statusElement = document.getElementById("status");
+      const result = document.getElementById("result");
+
+      function setStatus(message, type = "") {
+        statusElement.textContent = message;
+        statusElement.className = type;
+      }
+
+      function createMatrix(size, values = null) {
+        matrixElement.innerHTML = "";
+        matrixElement.style.gridTemplateColumns = "1fr";
+
+        for (let row = 0; row < size; row++) {
+          const rowElement = document.createElement("div");
+          rowElement.className = "matrix-row";
+          rowElement.style.gridTemplateColumns = `repeat(${size}, minmax(64px, 100px)) 20px minmax(64px, 100px)`;
+
+          for (let column = 0; column < size; column++) {
+            const input = document.createElement("input");
+            input.type = "number";
+            input.step = "any";
+            input.dataset.row = row;
+            input.dataset.column = column;
+            input.setAttribute("aria-label", `Row ${row + 1}, coefficient ${column + 1}`);
+            input.value = values ? values[row][column] : "";
+            rowElement.appendChild(input);
+          }
+
+          const equals = document.createElement("span");
+          equals.className = "equals";
+          equals.textContent = "=";
+          rowElement.appendChild(equals);
+
+          const rightSide = document.createElement("input");
+          rightSide.type = "number";
+          rightSide.step = "any";
+          rightSide.dataset.row = row;
+          rightSide.dataset.side = "true";
+          rightSide.setAttribute("aria-label", `Row ${row + 1}, right-hand side`);
+          rightSide.value = values ? values[row][size] : "";
+          rowElement.appendChild(rightSide);
+
+          matrixElement.appendChild(rowElement);
+        }
+        result.style.display = "none";
+        setStatus("");
+      }
+
+      function readSystem() {
+        const size = Number(sizeElement.value);
+        const coefficients = Array.from({ length: size }, () => Array(size).fill(0));
+        const constants = Array(size).fill(0);
+
+        for (const input of matrixElement.querySelectorAll("input")) {
+          const value = input.value.trim();
+          if (value === "") throw new Error("Fill every coefficient and right-hand side.");
+
+          const number = Number(value);
+          if (!Number.isFinite(number)) throw new Error("Every value must be a valid number.");
+
+          const row = Number(input.dataset.row);
+          if (input.dataset.side) constants[row] = number;
+          else coefficients[row][Number(input.dataset.column)] = number;
+        }
+
+        for (let row = 0; row < size; row++) {
+          if (coefficients[row][row] === 0) {
+            throw new Error(`Row ${row + 1} has a zero on the diagonal. Choose a nonzero diagonal coefficient.`);
+          }
+        }
+
+        return { coefficients, constants, size };
+      }
+
+      function gaussSeidel(coefficients, constants, tolerance, maxIterations) {
+        const size = constants.length;
+        let solution = Array(size).fill(0);
+
+        for (let iteration = 1; iteration <= maxIterations; iteration++) {
+          const previous = [...solution];
+
+          for (let row = 0; row < size; row++) {
+            let sum = constants[row];
+            for (let column = 0; column < size; column++) {
+              if (column !== row) sum -= coefficients[row][column] * solution[column];
+            }
+            solution[row] = sum / coefficients[row][row];
+          }
+
+          const maximumDifference = Math.max(
+            ...solution.map((value, index) => Math.abs(value - previous[index]))
+          );
+
+          if (maximumDifference < tolerance) return { solution, iterations: iteration };
+        }
+
+        return { solution, iterations: maxIterations, didNotConverge: true };
+      }
+
+      function solve() {
+        try {
+          const { coefficients, constants, size } = readSystem();
+          const tolerance = Number(document.getElementById("tolerance").value);
+          const maxIterations = Number(document.getElementById("maxIterations").value);
+
+          if (!(tolerance > 0) || !(maxIterations > 0)) {
+            throw new Error("Tolerance and maximum iterations must be positive.");
+          }
+
+          const output = gaussSeidel(coefficients, constants, tolerance, maxIterations);
+          const format = (number) => Number(number.toPrecision(10)).toString();
+
+          if (output.didNotConverge) {
+            setStatus(`Did not converge within ${maxIterations} iterations.`, "error");
+          } else {
+            setStatus(`Converged in ${output.iterations} iteration${output.iterations === 1 ? "" : "s"}.`,
+              "success");
+          }
+
+          const rows = output.solution
+            .map((value, index) => `<tr><td>x<sub>${index + 1}</sub></td><td>${format(value)}</td></tr>`)
+            .join("");
+          result.innerHTML = `<strong>${output.didNotConverge ? "Latest estimate" : "Solution"}</strong>
+            <table><thead><tr><th>Variable</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table>`;
+          result.style.display = "block";
+        } catch (error) {
+          setStatus(error.message, "error");
+          result.style.display = "none";
+        }
+      }
+
+      document.getElementById("resize").addEventListener("click", () => {
+        const size = Number(sizeElement.value);
+        if (!Number.isInteger(size) || size < 2 || size > 8) {
+          setStatus("Choose a size between 2 and 8.", "error");
+          return;
+        }
+        createMatrix(size);
+      });
+
+      document.getElementById("sample").addEventListener("click", () => {
+        sizeElement.value = "3";
+        createMatrix(3, [
+          [4, -1, 1, 7],
+          [4, -8, 1, -21],
+          [-2, 1, 5, 15]
+        ]);
+      });
+
+      document.getElementById("solve").addEventListener("click", solve);
+      createMatrix(3);
+    </script>
+  </body>
+</html>
